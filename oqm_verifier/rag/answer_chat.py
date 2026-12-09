@@ -8,7 +8,8 @@ from openai import OpenAIError
 from sqlalchemy.exc import SQLAlchemyError
 
 from oqm_verifier.rag.answer_finder import find_answer
-from oqm_verifier.rag.llm_response import _resolved_model, create_model_client
+from oqm_verifier.rag.answer_model import create_answer_model, invoke_answer_model
+from oqm_verifier.rag.llm_response import _resolved_model
 from oqm_verifier.storage.database import Database
 
 TURN_LIMIT = 10
@@ -59,16 +60,15 @@ def _resolve(client, history, question: str, *, clarification=None) -> dict:
         serialized = json.dumps(data, ensure_ascii=False)
     if len(serialized.encode("utf-8")) > RESOLVER_DATA_BYTE_LIMIT:
         raise ValueError("This question or clarification is too long for the resolver.")
-    response = client.responses.create(
-        model=_resolved_model(None),
+    response = invoke_answer_model(
+        client,
         instructions=RESOLVER_INSTRUCTIONS,
-        input=serialized,
-        text=RESOLVER_FORMAT,
+        content=serialized,
+        response_format=RESOLVER_FORMAT,
         max_output_tokens=450,
-        store=False,
     )
     try:
-        result = json.loads(response.output_text)
+        result = json.loads(response.text)
         status = result["status"]
         if status == "resolved" and result["query"].strip():
             return result
@@ -103,7 +103,7 @@ def run_answer_chat(database: Database) -> None:
                     if history:
                         with redirect_stdout(sys.stderr):
                             if resolver_client is None:
-                                resolver_client = create_model_client()
+                                resolver_client = create_answer_model(_resolved_model(None))
                             resolution = _resolve(resolver_client, history, question)
                         if resolution["status"] == "clarify":
                             print(resolution["prompt"])
@@ -149,6 +149,3 @@ def run_answer_chat(database: Database) -> None:
         print("Ten turns completed. Start a new chat to continue.")
     except (EOFError, KeyboardInterrupt):
         print()
-    finally:
-        if resolver_client is not None:
-            resolver_client.close()

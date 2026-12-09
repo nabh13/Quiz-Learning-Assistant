@@ -32,6 +32,12 @@ read -r -p "Approved document version ID: " version_id
 
 ## AnswerFinder
 
+AnswerFinder's answer and chat commands use the LangChain OpenAI adapter.
+
+```bash
+.venv/bin/python -m pip install "langchain-core==1.8.5" "langchain-openai==1.8.5"
+```
+
 Give the command a question. It searches every active `READY` version in PostgreSQL and prints a source-grounded answer or an insufficient-evidence message. Add `--cost` to display the estimated API cost.
 
 ```bash

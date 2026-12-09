@@ -4,13 +4,14 @@ from dataclasses import dataclass
 import json
 import logging
 from time import perf_counter
+from types import SimpleNamespace
 from typing import Sequence
 
 from oqm_verifier.rag.RAG_retrieval import EvidenceContext, retrieve_context
+from oqm_verifier.rag.answer_model import create_answer_model, invoke_answer_model
 from oqm_verifier.rag.llm_response import (
     _format_evidence,
     _resolved_model,
-    create_model_client,
     fit_evidence,
 )
 from oqm_verifier.rag.rag_settings import RAG_SETTINGS
@@ -64,23 +65,29 @@ def find_answer(database: Database, question: str, *, client=None, model: str | 
         response_format=RESPONSE_FORMAT, model=selected_model,
     )
     if client is None:
-        client = create_model_client()
+        client = create_answer_model(selected_model)
     started = perf_counter()
-    response = client.responses.create(
-        model=selected_model,
+    response = invoke_answer_model(
+        client,
         instructions=INSTRUCTIONS,
-        input=format_input(prepared),
-        text=RESPONSE_FORMAT,
+        content=format_input(prepared),
+        response_format=RESPONSE_FORMAT,
         max_output_tokens=RAG_SETTINGS.max_output_tokens,
-        store=False,
     )
+    elapsed_seconds = perf_counter() - started
+    usage = response.usage_metadata or {}
+    input_details = usage.get("input_token_details") or {}
     metrics = log_response_metrics(
-        logger, model=selected_model, elapsed_seconds=perf_counter() - started,
-        usage=getattr(response, "usage", None),
+        logger, model=selected_model, elapsed_seconds=elapsed_seconds,
+        usage=SimpleNamespace(
+            input_tokens=usage.get("input_tokens"),
+            output_tokens=usage.get("output_tokens"),
+            input_tokens_details=SimpleNamespace(cached_tokens=input_details.get("cache_read")),
+        ),
     )
 
     try:
-        payload = json.loads(response.output_text)
+        payload = json.loads(response.text)
         answer = payload["answer"].strip()
         ids = payload["evidence_ids"]
     except (AttributeError, KeyError, TypeError, ValueError) as error:
