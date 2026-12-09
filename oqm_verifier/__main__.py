@@ -158,6 +158,17 @@ def _run_answer(question: str, *, show_cost: bool = False) -> None:
         print("Remaining API credit balance: see OpenAI's API billing overview.")
 
 
+def _run_answer_chat() -> None:
+    from oqm_verifier.rag.answer_chat import run_answer_chat
+    from oqm_verifier.storage.database import Database
+
+    database = Database()
+    try:
+        run_answer_chat(database)
+    finally:
+        database.close()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="oqm_verifier")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -224,7 +235,13 @@ def main() -> None:
     answer.add_argument("question", help="Question to answer from the indexed corpus.")
     answer.add_argument("--cost", action="store_true", help="Show the estimated API cost of this answer.")
 
+    commands.add_parser("chat", help="Start a ten-turn AnswerFinder conversation.")
+
     args = parser.parse_args()
+
+    if args.command == "chat":
+        _run_answer_chat()
+        return
 
     if args.command == "answer":
         try:
