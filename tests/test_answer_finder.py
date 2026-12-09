@@ -1,8 +1,8 @@
 import json
-from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
 from uuid import uuid4
 
+from langchain_core.messages import AIMessage
 import pytest
 from sqlalchemy.dialects import postgresql
 
@@ -35,7 +35,7 @@ def test_answer_finder_skips_model_without_evidence(monkeypatch):
 
     assert result.answer is None
     retrieve.assert_called_once_with(database, "What is faithfulness?", database_only=True)
-    client.responses.create.assert_not_called()
+    client.invoke.assert_not_called()
 
 
 @pytest.mark.parametrize("citation", ["E1", "missing"])
@@ -49,9 +49,8 @@ def test_answer_finder_validates_citations(monkeypatch, citation):
     )
     monkeypatch.setattr(answer_finder, "retrieve_context", Mock(return_value=[passage]))
     client = Mock()
-    client.responses.create.return_value = SimpleNamespace(
-        output_text=json.dumps({"answer": "Consistency with sources.", "evidence_ids": [citation]}),
-        usage=None,
+    client.invoke.return_value = AIMessage(
+        content=json.dumps({"answer": "Consistency with sources.", "evidence_ids": [citation]}),
     )
     if citation == "missing":
         with pytest.raises(RuntimeError, match="invalid citations"):
@@ -59,4 +58,4 @@ def test_answer_finder_validates_citations(monkeypatch, citation):
     else:
         result = answer_finder.find_answer(Mock(), "What is faithfulness?", client=client)
         assert result.citations == (passage,)
-        assert "Faithfulness measures consistency with sources." in client.responses.create.call_args.kwargs["input"]
+        assert "Faithfulness measures consistency with sources." in client.invoke.call_args.args[0][-1].content
