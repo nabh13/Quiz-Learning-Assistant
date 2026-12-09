@@ -9,11 +9,11 @@ Learners and teachers should be able to practice with quiz questions and find an
 The verifier indexes PDFs in PostgreSQL and preserves formulas alongside text, with PDF page and section references. The CLI provides two modes:
 
 - **Quiz** generates one question from the selected PDFs.
-- **AnswerFinder** answers one question using evidence from active, ready PDF versions in PostgreSQL.
+- **AnswerFinder** answers individual questions or supports a chat with follow-up questions. Both use evidence from active, ready PDF versions in PostgreSQL.
 
 ## Path ahead
 
-Build a chatbot with separate Quiz and AnswerFinder modes that reuse the existing retrieval, question generation, and answering logic.
+The chatbot will be extended to support Quiz mode alongside AnswerFinder. Quiz mode will reuse the existing retrieval and question-generation logic.
 
 ## Index and publish a PDF
 
@@ -43,6 +43,16 @@ Give the command a question. It searches every active `READY` version in Postgre
 ```bash
 .venv/bin/python -m oqm_verifier answer "What does faithfulness measure in RAG evaluation?" --cost
 ```
+
+### Chat
+
+Start a conversation from the repository directory.
+
+```bash
+.venv/bin/python -m oqm_verifier chat
+```
+
+Each session allows up to 10 completed turns. AnswerFinder uses the two most recent completed turns to interpret follow-up questions and can ask for clarification once per question. Enter `/skip` at the clarification prompt to return to the main prompt without using a turn. Enter `/exit` to end the session.
 
 ## Quiz
 
